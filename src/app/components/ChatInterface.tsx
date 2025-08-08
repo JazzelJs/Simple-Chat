@@ -1,7 +1,7 @@
 'use client';
 import React, { useState, useRef, useEffect } from 'react';
-import { Send, Paperclip, Phone, Video, MoreVertical, Search, ArrowLeft, X, ChevronUp, ChevronDown } from 'lucide-react';
-import { ChatRoom, Message, Attachment } from '@/app/types/chat';
+import { Send, Paperclip, Phone, Video, MoreVertical, Search, ArrowLeft, X, ChevronUp, ChevronDown, Plus, Upload, Users, Check } from 'lucide-react';
+import { ChatRoom, Message, Attachment, User} from '@/app/types/chat';
 import sampleChatData from '@/app/data/sampleData';
 
 const ChatInterface: React.FC = () => {
@@ -28,6 +28,172 @@ const ChatInterface: React.FC = () => {
 
   const currentUser = "admin@mail.com"; // Mock current user
   const activeRoom = chatRooms.find(room => room.room.id === activeRoomId);
+
+  // Available users for creating new chats
+const availableUsers: User[] = [
+  {
+    id: "agent@mail.com",
+    name: "Agent Smith",
+    email: "agent@mail.com",
+    avatar_url: "https://picsum.photos/id/2/40/40",
+    role: "agent"
+  },
+  {
+    id: "customer@mail.com",
+    name: "John Customer",
+    email: "customer@mail.com",
+    avatar_url: "https://picsum.photos/id/3/40/40",
+    role: "member"
+  },
+  {
+    id: "support@mail.com",
+    name: "Support Agent",
+    email: "support@mail.com",
+    avatar_url: "https://picsum.photos/id/7/40/40",
+    role: "agent"
+  },
+  {
+    id: "user@mail.com",
+    name: "Jane User",
+    email: "user@mail.com",
+    avatar_url: "https://picsum.photos/id/8/40/40",
+    role: "member"
+  },
+  {
+    id: "developer@mail.com",
+    name: "Dev Team",
+    email: "developer@mail.com",
+    avatar_url: "https://picsum.photos/id/15/40/40",
+    role: "member"
+  },
+  {
+    id: "manager@mail.com",
+    name: "Project Manager",
+    email: "manager@mail.com",
+    avatar_url: "https://picsum.photos/id/16/40/40",
+    role: "admin"
+  }
+];
+
+  // Create group/chat states
+const [showCreateChat, setShowCreateChat] = useState(false);
+const [createChatStep, setCreateChatStep] = useState<'participants' | 'details'>('participants');
+const [selectedParticipants, setSelectedParticipants] = useState<User[]>([]);
+const [groupName, setGroupName] = useState('');
+const [groupImage, setGroupImage] = useState<File | null>(null);
+const [groupImagePreview, setGroupImagePreview] = useState<string>('');
+const groupImageInputRef = useRef<HTMLInputElement>(null);
+const [participantSearchQuery, setParticipantSearchQuery] = useState('');
+
+const handleCreateChatToggle = () => {
+  setShowCreateChat(!showCreateChat);
+  if (!showCreateChat) {
+    // Reset form
+    setCreateChatStep('participants');
+    setSelectedParticipants([]);
+    setGroupName('');
+    setGroupImage(null);
+    setGroupImagePreview('');
+    setParticipantSearchQuery('');
+  }
+};
+
+const handleParticipantToggle = (user: User) => {
+  setSelectedParticipants(prev => {
+    const isSelected = prev.some(p => p.id === user.id);
+    if (isSelected) {
+      return prev.filter(p => p.id !== user.id);
+    } else {
+      return [...prev, user];
+    }
+  });
+};
+
+const handleGroupImageSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const file = event.target.files?.[0];
+  if (file && file.type.startsWith('image/')) {
+    setGroupImage(file);
+    const previewUrl = URL.createObjectURL(file);
+    setGroupImagePreview(previewUrl);
+  }
+};
+
+const removeGroupImage = () => {
+  if (groupImagePreview) {
+    URL.revokeObjectURL(groupImagePreview);
+  }
+  setGroupImage(null);
+  setGroupImagePreview('');
+  if (groupImageInputRef.current) {
+    groupImageInputRef.current.value = '';
+  }
+};
+
+const handleCreateChat = () => {
+  if (selectedParticipants.length === 0) return;
+
+  const currentUserData = availableUsers.find(u => u.id === currentUser) || {
+    id: currentUser,
+    name: "Admin",
+    email: currentUser,
+    avatar_url: "https://picsum.photos/id/1/40/40",
+    role: "admin" as const
+  };
+
+  let roomName = '';
+  let roomImage = '';
+  let roomType: 'single' | 'group' = 'single';
+
+  if (selectedParticipants.length === 1) {
+    // Single chat
+    const otherParticipant = selectedParticipants[0];
+    roomName = otherParticipant.name;
+    roomImage = otherParticipant.avatar_url;
+    roomType = 'single';
+  } else {
+    // Group chat
+    roomName = groupName || `Group with ${selectedParticipants.map(p => p.name).join(', ')}`;
+    roomImage = groupImagePreview || 'https://picsum.photos/id/237/200/300';
+    roomType = 'group';
+  }
+
+  const newRoomId = Math.max(...chatRooms.map(r => r.room.id)) + 1;
+
+  const newChatRoom: ChatRoom = {
+    room: {
+      id: newRoomId,
+      name: roomName,
+      type: roomType,
+      image_url: roomImage,
+      created_at: new Date().toISOString()
+    },
+    participants: [currentUserData, ...selectedParticipants],
+    messages: []
+  };
+
+  setChatRooms(prev => [newChatRoom, ...prev]);
+  setActiveRoomId(newRoomId);
+  handleCreateChatToggle();
+  
+  if (isMobile) {
+    setShowSidebar(false);
+  }
+};
+
+const proceedToDetails = () => {
+  if (selectedParticipants.length === 1) {
+    // Skip details step for single chat
+    handleCreateChat();
+  } else {
+    setCreateChatStep('details');
+  }
+};
+
+const filteredAvailableUsers = availableUsers.filter(user => 
+  user.id !== currentUser &&
+  (user.name.toLowerCase().includes(participantSearchQuery.toLowerCase()) ||
+   user.email.toLowerCase().includes(participantSearchQuery.toLowerCase()))
+);
 
   // Handle mobile responsiveness
   useEffect(() => {
@@ -453,6 +619,14 @@ const ChatInterface: React.FC = () => {
         className="hidden"
       />
 
+      <input
+  type="file"
+  ref={groupImageInputRef}
+  onChange={handleGroupImageSelect}
+  accept="image/*"
+  className="hidden"
+/>
+
       {/* Sidebar */}
       {showSidebar && (
         <div className="w-full md:w-1/3 lg:w-1/4 bg-white border-r border-gray-300 flex flex-col">
@@ -461,6 +635,13 @@ const ChatInterface: React.FC = () => {
             <div className="flex items-center justify-between">
               <h1 className="text-xl font-semibold text-gray-800">Chats</h1>
               <div className="flex space-x-2">
+                 <button 
+      onClick={handleCreateChatToggle}
+      className="p-2 hover:bg-gray-200 rounded-full transition-colors"
+      title="Create new chat"
+    >
+      <Plus className="w-5 h-5 text-gray-600" />
+    </button>
                 <button className="p-2 hover:bg-gray-200 rounded-full">
                   <MoreVertical className="w-5 h-5 text-gray-600" />
                 </button>
@@ -693,6 +874,258 @@ const ChatInterface: React.FC = () => {
             </div>
           </div>
         )}
+
+        {/* Create Chat/Group Modal */}
+{showCreateChat && (
+  <>
+    {/* Backdrop */}
+    <div 
+      className="fixed inset-0 bg-black bg-opacity-50 z-40"
+      onClick={handleCreateChatToggle}
+    />
+    
+    {/* Modal */}
+    <div className="fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-white rounded-lg shadow-xl z-50 w-[500px] max-w-[90vw] max-h-[80vh] overflow-hidden">
+      {/* Modal Header */}
+      <div className="flex items-center justify-between p-4 border-b border-gray-200">
+        <div className="flex items-center space-x-2">
+          {createChatStep === 'details' && (
+            <button
+              onClick={() => setCreateChatStep('participants')}
+              className="p-1 hover:bg-gray-100 rounded-full transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4 text-gray-600" />
+            </button>
+          )}
+          <h3 className="text-lg font-semibold text-gray-900">
+            {createChatStep === 'participants' ? 'Select Participants' : 'Group Details'}
+          </h3>
+        </div>
+        <button
+          onClick={handleCreateChatToggle}
+          className="p-2 hover:bg-gray-100 rounded-full transition-colors"
+        >
+          <X className="w-5 h-5 text-gray-500" />
+        </button>
+      </div>
+
+      {/* Modal Content */}
+      <div className="p-6 max-h-96 overflow-y-auto">
+        {createChatStep === 'participants' ? (
+          <>
+            {/* Participant Search */}
+            <div className="mb-4">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+                <input
+                  type="text"
+                  placeholder="Search users..."
+                  value={participantSearchQuery}
+                  onChange={(e) => setParticipantSearchQuery(e.target.value)}
+                  className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 text-black"
+                />
+              </div>
+            </div>
+
+            {/* Selected Participants */}
+            {selectedParticipants.length > 0 && (
+              <div className="mb-4">
+                <p className="text-sm font-medium text-gray-700 mb-2">
+                  Selected ({selectedParticipants.length})
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {selectedParticipants.map(participant => (
+                    <div
+                      key={participant.id}
+                      className="flex items-center bg-green-100 text-green-800 px-3 py-1 rounded-full text-sm"
+                    >
+                      <img
+                        src={participant.avatar_url}
+                        alt={participant.name}
+                        className="w-5 h-5 rounded-full mr-2"
+                      />
+                      {participant.name}
+                      <button
+                        onClick={() => handleParticipantToggle(participant)}
+                        className="ml-2 text-green-600 hover:text-green-800"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Available Users List */}
+            <div className="space-y-2">
+              <p className="text-sm font-medium text-gray-700 mb-2">Available Users</p>
+              {filteredAvailableUsers.map(user => {
+                const isSelected = selectedParticipants.some(p => p.id === user.id);
+                const roleInfo = getRoleDisplay(user.role);
+                
+                return (
+                  <div
+                    key={user.id}
+                    onClick={() => handleParticipantToggle(user)}
+                    className={`flex items-center p-3 rounded-lg cursor-pointer transition-colors ${
+                      isSelected 
+                        ? 'bg-green-50 border border-green-200' 
+                        : 'hover:bg-gray-50 border border-gray-200'
+                    }`}
+                  >
+                    <div className="relative">
+                      <img
+                        src={user.avatar_url}
+                        alt={user.name}
+                        className="w-10 h-10 rounded-full object-cover mr-3"
+                      />
+                      {isSelected && (
+                        <div className="absolute -bottom-1 -right-1 w-5 h-5 bg-green-500 rounded-full flex items-center justify-center">
+                          <Check className="w-3 h-3 text-white" />
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center space-x-2">
+                        <h4 className="text-sm font-semibold text-gray-900 truncate">
+                          {user.name}
+                        </h4>
+                        <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${roleInfo.color}`}>
+                          {roleInfo.text}
+                        </span>
+                      </div>
+                      <p className="text-sm text-gray-500 truncate">{user.email}</p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        ) : (
+          /* Group Details Step */
+          <div className="space-y-4">
+            {/* Group Image */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Group Picture
+              </label>
+              <div className="flex items-center space-x-4">
+                <div className="w-20 h-20 rounded-full overflow-hidden bg-gray-100 flex items-center justify-center">
+                  {groupImagePreview ? (
+                    <img
+                      src={groupImagePreview}
+                      alt="Group preview"
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <Users className="w-8 h-8 text-gray-400" />
+                  )}
+                </div>
+                <div className="flex space-x-2">
+                  <button
+                    onClick={() => groupImageInputRef.current?.click()}
+                    className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors flex items-center space-x-2"
+                  >
+                    <Upload className="w-4 h-4" />
+                    <span>Upload</span>
+                  </button>
+                  {groupImagePreview && (
+                    <button
+                      onClick={removeGroupImage}
+                      className="px-4 py-2 bg-red-100 text-red-700 rounded-lg hover:bg-red-200 transition-colors"
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Group Name */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Group Name
+              </label>
+              <input
+                type="text"
+                value={groupName}
+                onChange={(e) => setGroupName(e.target.value)}
+                placeholder="Enter group name..."
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 text-black bg-white"
+              />
+            </div>
+
+            {/* Participants Preview */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Participants ({selectedParticipants.length + 1})
+              </label>
+              <div className="space-y-2 max-h-32 overflow-y-auto">
+                {/* Current user */}
+                <div className="flex items-center p-2 bg-gray-50 rounded-lg">
+                  <img
+                    src="https://picsum.photos/id/1/40/40"
+                    alt="You"
+                    className="w-8 h-8 rounded-full object-cover mr-3"
+                  />
+                  <div className="flex-1">
+                    <p className="text-sm font-medium text-gray-900">You (Admin)</p>
+                  </div>
+                </div>
+                {/* Selected participants */}
+                {selectedParticipants.map(participant => (
+                  <div key={participant.id} className="flex items-center p-2 bg-gray-50 rounded-lg">
+                    <img
+                      src={participant.avatar_url}
+                      alt={participant.name}
+                      className="w-8 h-8 rounded-full object-cover mr-3"
+                    />
+                    <div className="flex-1">
+                      <p className="text-sm font-medium text-gray-900">{participant.name}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Modal Footer */}
+      <div className="p-6 border-t border-gray-200 bg-gray-50 flex justify-between">
+        <div className="text-sm text-gray-500">
+          {createChatStep === 'participants' 
+            ? `${selectedParticipants.length} participant${selectedParticipants.length !== 1 ? 's' : ''} selected`
+            : 'Review and create group'
+          }
+        </div>
+        <div className="flex space-x-2">
+          <button
+            onClick={handleCreateChatToggle}
+            className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={createChatStep === 'participants' ? proceedToDetails : handleCreateChat}
+            disabled={selectedParticipants.length === 0}
+            className={`px-4 py-2 rounded-lg transition-colors ${
+              selectedParticipants.length > 0
+                ? 'bg-green-500 hover:bg-green-600 text-white'
+                : 'bg-gray-200 text-gray-400 cursor-not-allowed'
+            }`}
+          >
+            {createChatStep === 'participants' 
+              ? (selectedParticipants.length === 1 ? 'Start Chat' : 'Next')
+              : 'Create Group'
+            }
+          </button>
+        </div>
+      </div>
+    </div>
+  </>
+)}
 
         {/* Participants Modal */}
         {showParticipants && activeRoom && (
