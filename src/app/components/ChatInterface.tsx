@@ -292,7 +292,7 @@ const ChatInterface: React.FC = () => {
             <img
               src={attachment.url}
               alt={attachment.filename}
-              className="max-w-xs rounded-lg cursor-pointer hover:opacity-90 transition-opacity"
+              className="max-w-full h-auto rounded-lg cursor-pointer hover:opacity-90 transition-opacity"
               onClick={() => window.open(attachment.url, '_blank')}
             />
           </div>
@@ -302,7 +302,7 @@ const ChatInterface: React.FC = () => {
           <div className="mt-2" key={attachment.id}>
             <video
               controls
-              className="max-w-xs rounded-lg"
+              className="max-w full h-auto rounded-lg"
               poster={attachment.thumbnail_url}
             >
               <source src={attachment.url} type="video/mp4" />
